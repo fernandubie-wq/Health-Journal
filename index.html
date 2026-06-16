@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Journal">
+<meta name="theme-color" content="#0D0D0D">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Health Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0D0D0D;
+  --bg2:#161616;
+  --bg3:#1F1F1F;
+  --bg4:#2A2A2A;
+  --border:rgba(255,255,255,0.08);
+  --border2:rgba(255,255,255,0.14);
+  --text:#F0EDE6;
+  --text2:#9B9890;
+  --text3:#5A5955;
+  --green:#22C55E;
+  --green-dim:rgba(34,197,94,0.12);
+  --green-dim2:rgba(34,197,94,0.2);
+  --blue:#3B82F6;
+  --blue-dim:rgba(59,130,246,0.12);
+  --amber:#F59E0B;
+  --amber-dim:rgba(245,158,11,0.12);
+  --red:#EF4444;
+  --red-dim:rgba(239,68,68,0.12);
+  --r:14px;
+  --r-sm:9px;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bot:env(safe-area-inset-bottom,0px);
+}
+html,body{height:100%;overflow:hidden;background:var(--bg);}
+body{font-family:'Inter',sans-serif;color:var(--text);display:flex;align-items:center;justify-content:center;}
+.app{width:100%;max-width:430px;height:100svh;display:flex;flex-direction:column;overflow:hidden;position:relative;background:var(--bg);}
+
+/* ── SCREENS ── */
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;pointer-events:none;transition:opacity .22s,transform .22s;transform:translateX(20px);}
+.screen.active{opacity:1;pointer-events:all;transform:translateX(0);}
+.screen.slide-left{transform:translateX(-20px);}
+
+/* ── SCROLLABLE BODY ── */
+.scroll-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(80px + var(--safe-bot));}
+
+/* ── NAV BAR ── */
+.nav{position:absolute;bottom:0;left:0;right:0;height:calc(64px + var(--safe-bot));padding-bottom:var(--safe-bot);background:rgba(13,13,13,0.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:0.5px solid var(--border);display:flex;align-items:center;justify-content:space-around;z-index:100;}
+.nav-btn{flex:1;height:100%;border:none;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--text3);font-size:10px;font-family:'Inter',sans-serif;transition:color .15s;}
+.nav-btn.active{color:var(--green);}
+.nav-btn svg{width:22px;height:22px;}
+.nav-center{position:relative;}
+.nav-center-btn{width:52px;height:52px;border-radius:50%;background:var(--green);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 0 24px rgba(34,197,94,0.35);transition:transform .15s;}
+.nav-center-btn:active{transform:scale(0.93);}
+.nav-center-btn svg{width:24px;height:24px;}
+
+/* ── TOPBAR ── */
+.topbar{padding:calc(var(--safe-top) + 16px) 20px 12px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.topbar-title{font-family:'Instrument Serif',serif;font-size:22px;color:var(--text);}
+.icon-btn{width:36px;height:36px;border-radius:50%;background:var(--bg3);border:0.5px solid var(--border);cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text2);}
+.icon-btn svg{width:16px;height:16px;}
+
+/* ══════════════════════════════
+   HOME SCREEN
+══════════════════════════════ */
+#s-home .scroll-body{padding:0 20px calc(80px + var(--safe-bot));}
+.home-hero{padding:calc(var(--safe-top) + 32px) 0 24px;}
+.home-eyebrow{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);margin-bottom:10px;}
+.home-question{font-family:'Instrument Serif',serif;font-size:34px;line-height:1.15;color:var(--text);margin-bottom:8px;}
+.home-sub{font-size:13px;color:var(--text3);}
+
+/* Record zone */
+.record-zone{margin:24px 0;display:flex;flex-direction:column;align-items:center;gap:16px;}
+.mic-btn{width:80px;height:80px;border-radius:50%;background:var(--green-dim);border:1.5px solid var(--green-dim2);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;position:relative;}
+.mic-btn.recording{background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.4);box-shadow:0 0 0 0 rgba(239,68,68,.4);animation:pulse 1.2s ease infinite;}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,.4)}70%{box-shadow:0 0 0 16px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
+.mic-btn svg{width:30px;height:30px;}
+.mic-label{font-size:12px;color:var(--text3);text-align:center;}
+
+.divider-or{display:flex;align-items:center;gap:10px;width:100%;}
+.divider-or::before,.divider-or::after{content:'';flex:1;height:.5px;background:var(--border);}
+.divider-or span{font-size:11px;color:var(--text3);}
+
+.text-area-wrap{width:100%;position:relative;}
+.text-area{width:100%;background:var(--bg2);border:0.5px solid var(--border2);border-radius:var(--r);padding:14px 50px 14px 16px;font-family:'Inter',sans-serif;font-size:14px;color:var(--text);resize:none;height:80px;outline:none;line-height:1.5;}
+.text-area::placeholder{color:var(--text3);}
+.text-area:focus{border-color:var(--green);}
+.send-btn{position:absolute;bottom:10px;right:10px;width:34px;height:34px;border-radius:50%;background:var(--green);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .12s;}
+.send-btn:active{transform:scale(.9);}
+.send-btn svg{width:14px;height:14px;}
+
+/* Photo strip */
+.photo-row{display:flex;gap:8px;align-items:center;margin:4px 0;}
+.photo-add-btn{width:58px;height:58px;border-radius:var(--r-sm);background:var(--bg3);border:1px dashed var(--border2);cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text3);flex-shrink:0;}
+.photo-add-btn svg{width:20px;height:20px;}
+.photo-thumb{width:58px;height:58px;border-radius:var(--r-sm);object-fit:cover;border:0.5px solid var(--border);flex-shrink:0;position:relative;}
+.photo-thumb-wrap{position:relative;flex-shrink:0;}
+.photo-remove{position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:50%;background:var(--red);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700;z-index:2;}
+
+/* Today chips */
+.section-label{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);margin-bottom:10px;}
+.chips{display:flex;flex-wrap:wrap;gap:6px;min-height:24px;}
+.chip{font-size:11px;padding:5px 12px;border-radius:20px;border:0.5px solid transparent;}
+.chip-empty{font-size:12px;color:var(--text3);}
+
+/* Insight */
+.insight-card{margin-top:20px;padding:14px 16px;border-radius:var(--r);background:var(--green-dim);border-left:2px solid var(--green);display:none;}
+.insight-card.on{display:block;}
+.insight-text{font-size:12px;line-height:1.7;color:#86EFAC;}
+.insight-source{font-size:10px;color:var(--green);font-weight:500;margin-top:6px;}
+
+/* ══════════════════════════════
+   DASHBOARD SCREEN
+══════════════════════════════ */
+#s-dash .scroll-body{padding:0 16px calc(80px + var(--safe-bot));}
+
+.period-tabs{display:flex;gap:4px;background:var(--bg3);padding:4px;border-radius:30px;margin:0 0 16px;}
+.ptab{flex:1;padding:7px 0;border-radius:26px;border:none;background:none;font-family:'Inter',sans-serif;font-size:12px;color:var(--text3);cursor:pointer;transition:background .15s,color .15s;}
+.ptab.active{background:var(--bg4);color:var(--text);font-weight:500;}
+
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;}
+.stat-card{background:var(--bg2);border-radius:var(--r);padding:14px 16px;border:0.5px solid var(--border);}
+.stat-lbl{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);margin-bottom:6px;}
+.stat-val{font-size:28px;font-weight:300;color:var(--text);line-height:1;}
+.stat-unit{font-size:12px;color:var(--text3);}
+.stat-sub{font-size:10px;color:var(--text3);margin-top:4px;}
+
+.chart-card{background:var(--bg2);border-radius:var(--r);padding:16px;border:0.5px solid var(--border);margin-bottom:10px;}
+.chart-title{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--text3);margin-bottom:12px;}
+.chart-wrap{position:relative;height:140px;}
+
+.act-list{display:flex;flex-direction:column;gap:6px;margin-bottom:10px;}
+.act-item{background:var(--bg2);border-radius:var(--r);padding:12px 14px;border:0.5px solid var(--border);display:flex;align-items:flex-start;gap:12px;}
+.act-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:5px;}
+.act-info{flex:1;min-width:0;}
+.act-name{font-size:13px;font-weight:500;color:var(--text);}
+.act-meta{font-size:11px;color:var(--text3);margin-top:2px;}
+.act-right{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;}
+.act-feel{font-size:10px;padding:3px 8px;border-radius:8px;background:var(--bg4);color:var(--text2);}
+.act-photos{display:flex;gap:3px;}
+.act-photo-thumb{width:32px;height:32px;border-radius:5px;object-fit:cover;border:0.5px solid var(--border);}
+
+.bar-section{margin-bottom:10px;}
+.bar-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+.bar-lbl{font-size:11px;color:var(--text2);width:72px;flex-shrink:0;}
+.bar-bg{flex:1;height:5px;background:var(--bg4);border-radius:4px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:4px;transition:width .5s ease;}
+.bar-score{font-size:11px;font-weight:500;color:var(--text2);width:32px;text-align:right;}
+
+.empty-state{text-align:center;padding:48px 20px;color:var(--text3);font-size:13px;line-height:1.8;}
+
+/* ══════════════════════════════
+   SEARCH SCREEN
+══════════════════════════════ */
+#s-search .scroll-body{padding:0 16px calc(80px + var(--safe-bot));}
+.search-input-wrap{position:relative;margin-bottom:12px;}
+.search-input{width:100%;background:var(--bg2);border:0.5px solid var(--border2);border-radius:var(--r);padding:12px 44px 12px 16px;font-family:'Inter',sans-serif;font-size:14px;color:var(--text);outline:none;}
+.search-input::placeholder{color:var(--text3);}
+.search-input:focus{border-color:var(--green);}
+.search-icon{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--text3);}
+.filter-row{display:flex;gap:6px;margin-bottom:16px;overflow-x:auto;padding-bottom:2px;}
+.filter-row::-webkit-scrollbar{display:none;}
+.ftag{font-size:11px;padding:5px 12px;border-radius:20px;border:0.5px solid var(--border2);background:none;color:var(--text3);cursor:pointer;white-space:nowrap;font-family:'Inter',sans-serif;flex-shrink:0;}
+.ftag.active{background:var(--green-dim);color:var(--green);border-color:var(--green-dim2);}
+.search-results{display:flex;flex-direction:column;gap:6px;}
+
+/* ══════════════════════════════
+   SETUP SCREEN
+══════════════════════════════ */
+#s-setup{background:var(--bg);}
+#s-setup .scroll-body{padding:calc(var(--safe-top) + 24px) 24px calc(40px + var(--safe-bot));}
+.setup-logo{width:52px;height:52px;border-radius:16px;background:var(--green-dim);border:1px solid var(--green-dim2);display:flex;align-items:center;justify-content:center;margin-bottom:20px;}
+.setup-logo svg{width:26px;height:26px;}
+.setup-h{font-family:'Instrument Serif',serif;font-size:28px;line-height:1.2;margin-bottom:8px;}
+.setup-sub{font-size:14px;color:var(--text2);line-height:1.6;margin-bottom:28px;}
+.setup-steps{display:flex;flex-direction:column;gap:16px;margin-bottom:28px;}
+.setup-step{display:flex;gap:14px;}
+.snum{flex-shrink:0;width:26px;height:26px;border-radius:50%;background:var(--bg3);border:0.5px solid var(--border2);color:var(--text2);font-size:11px;font-weight:500;display:flex;align-items:center;justify-content:center;margin-top:2px;}
+.stxt{font-size:13px;color:var(--text2);line-height:1.7;}
+.stxt a{color:var(--blue);}
+.stxt code{font-size:11px;background:var(--bg3);padding:1px 6px;border-radius:4px;font-family:monospace;color:var(--text);}
+.setup-input{width:100%;background:var(--bg2);border:0.5px solid var(--border2);border-radius:var(--r);padding:14px 16px;font-family:'Inter',sans-serif;font-size:14px;color:var(--text);outline:none;margin-bottom:12px;}
+.setup-input:focus{border-color:var(--green);}
+.setup-btn{width:100%;padding:16px;border-radius:var(--r);background:var(--green);color:#000;font-family:'Inter',sans-serif;font-size:15px;font-weight:500;border:none;cursor:pointer;transition:opacity .15s;}
+.setup-btn:hover{opacity:.9;}
+.setup-skip{display:block;text-align:center;margin-top:14px;font-size:12px;color:var(--text3);cursor:pointer;}
+
+/* ══════════════════════════════
+   PROCESSING / TOAST
+══════════════════════════════ */
+.overlay{position:fixed;inset:0;background:rgba(13,13,13,.85);backdrop-filter:blur(8px);display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:500;}
+.overlay.on{display:flex;}
+.spinner{width:36px;height:36px;border:2px solid var(--border);border-top-color:var(--green);border-radius:50%;animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.overlay-text{font-size:13px;color:var(--text2);}
+.toast{position:fixed;bottom:calc(80px + var(--safe-bot) + 12px);left:50%;transform:translateX(-50%) translateY(16px);background:var(--bg4);color:var(--text);font-size:13px;padding:10px 20px;border-radius:30px;border:0.5px solid var(--border2);opacity:0;transition:opacity .25s,transform .25s;z-index:600;white-space:nowrap;pointer-events:none;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ░░ SETUP ░░ -->
+  <div class="screen active" id="s-setup">
+    <div class="scroll-body">
+      <div class="setup-logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="1.8" stroke-linecap="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+      </div>
+      <h1 class="setup-h">Configuración inicial</h1>
+      <p class="setup-sub">Conectamos la app con tu Google Sheet. Lo hacés una sola vez.</p>
+
+      <div class="setup-steps">
+        <div class="setup-step">
+          <div class="snum">1</div>
+          <p class="stxt">Abrí <a href="https://script.google.com" target="_blank">script.google.com</a>, creá un nuevo proyecto y pegá el contenido del archivo <code>Code.gs</code>.</p>
+        </div>
+        <div class="setup-step">
+          <div class="snum">2</div>
+          <p class="stxt">En el editor, seleccioná la función <code>manualSetup</code> y tocá ▶ Ejecutar. Aceptá los permisos.</p>
+        </div>
+        <div class="setup-step">
+          <div class="snum">3</div>
+          <p class="stxt">Andá a <strong>Implementar → Nueva implementación → Aplicación web</strong>. Ejecutar como: <em>Yo</em>. Acceso: <em>Cualquiera</em>. Copiá la URL.</p>
+        </div>
+        <div class="setup-step">
+          <div class="snum">4</div>
+          <p class="stxt">Pegá la URL acá abajo.</p>
+        </div>
+      </div>
+
+      <input class="setup-input" id="api-url" type="url" placeholder="https://script.google.com/macros/s/...">
+      <button class="setup-btn" onclick="saveApiUrl()">Conectar →</button>
+      <span class="setup-skip" onclick="skipSetup()">Usar sin Google Sheets (solo local)</span>
+    </div>
+  </div>
+
+  <!-- ░░ HOME ░░ -->
+  <div class="screen" id="s-home">
+    <div class="scroll-body" style="padding:0 20px calc(80px + var(--safe-bot));">
+      <div class="home-hero">
+        <p class="home-eyebrow" id="home-date">—</p>
+        <h1 class="home-question">¿Qué hiciste hoy<br>por vos?</h1>
+        <p class="home-sub">Contame con voz o texto.</p>
+      </div>
+
+      <div class="record-zone">
+        <button class="mic-btn" id="mic-btn" onclick="toggleRec()">
+          <svg id="mic-icon" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2" width="6" height="11" rx="3"/>
+            <path d="M5 10a7 7 0 0 0 14 0"/>
+            <line x1="12" y1="19" x2="12" y2="22"/>
+            <line x1="8" y1="22" x2="16" y2="22"/>
+          </svg>
+        </button>
+        <p class="mic-label" id="mic-lbl">Tocá para grabar</p>
+        <div class="divider-or"><span>o escribí</span></div>
+        <div class="text-area-wrap">
+          <textarea class="text-area" id="txt-input" placeholder="Ej: 45 min de fuerza, me sentí muy bien. Energía 8, cansancio físico 3..."></textarea>
+          <button class="send-btn" onclick="processInput()">
+            <svg viewBox="0 0 16 16" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round"><line x1="2" y1="8" x2="14" y2="8"/><polyline points="9 3 14 8 9 13"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Photos -->
+      <div style="margin-bottom:20px;">
+        <p class="section-label" style="margin-bottom:8px;">Agregar fotos</p>
+        <div class="photo-row" id="photo-row">
+          <button class="photo-add-btn" onclick="pickPhoto()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          </button>
+        </div>
+        <input type="file" id="file-input" accept="image/*" multiple style="display:none" onchange="handlePhotos(event)">
+      </div>
+
+      <!-- Today chips -->
+      <div style="margin-bottom:16px;">
+        <p class="section-label">Hoy registraste</p>
+        <div class="chips" id="today-chips"><span class="chip-empty">Todavía no hay registros</span></div>
+      </div>
+
+      <!-- Insight -->
+      <div class="insight-card" id="insight-card">
+        <p class="insight-text" id="insight-txt"></p>
+        <p class="insight-source" id="insight-src"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ░░ DASHBOARD ░░ -->
+  <div class="screen" id="s-dash">
+    <div class="topbar">
+      <span class="topbar-title">Tu journal</span>
+      <button class="icon-btn" onclick="loadDash(activePeriod)">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.5"/></svg>
+      </button>
+    </div>
+    <div class="scroll-body" style="padding:0 16px calc(80px + var(--safe-bot));">
+      <div class="period-tabs">
+        <button class="ptab active" onclick="selectPeriod(this,'day')">Hoy</button>
+        <button class="ptab" onclick="selectPeriod(this,'week')">Semana</button>
+        <button class="ptab" onclick="selectPeriod(this,'month')">Mes</button>
+        <button class="ptab" onclick="selectPeriod(this,'year')">Año</button>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-card">
+          <p class="stat-lbl">Tiempo activo</p>
+          <p class="stat-val"><span id="st-min">—</span><span class="stat-unit"> min</span></p>
+          <p class="stat-sub" id="st-min-sub"></p>
+        </div>
+        <div class="stat-card">
+          <p class="stat-lbl">Actividades</p>
+          <p class="stat-val" id="st-count">—</p>
+        </div>
+        <div class="stat-card">
+          <p class="stat-lbl">Energía prom.</p>
+          <p class="stat-val"><span id="st-energy">—</span><span class="stat-unit">/10</span></p>
+        </div>
+        <div class="stat-card">
+          <p class="stat-lbl">Días activos</p>
+          <p class="stat-val" id="st-days">—</p>
+        </div>
+      </div>
+
+      <!-- Chart -->
+      <div class="chart-card">
+        <p class="chart-title">Tiempo por actividad (min)</p>
+        <div class="chart-wrap"><canvas id="chart-acts"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <p class="chart-title">Energía &amp; cansancio</p>
+        <div class="chart-wrap"><canvas id="chart-energy"></canvas></div>
+      </div>
+
+      <!-- Fatigue bars -->
+      <div class="chart-card bar-section">
+        <p class="chart-title">Promedios del período</p>
+        <div class="bar-row">
+          <span class="bar-lbl">Cans. físico</span>
+          <div class="bar-bg"><div class="bar-fill" id="bf-fisico" style="width:0;background:#22C55E;"></div></div>
+          <span class="bar-score" id="bs-fisico">—</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-lbl">Cans. mental</span>
+          <div class="bar-bg"><div class="bar-fill" id="bf-mental" style="width:0;background:#3B82F6;"></div></div>
+          <span class="bar-score" id="bs-mental">—</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-lbl">Energía</span>
+          <div class="bar-bg"><div class="bar-fill" id="bf-energia" style="width:0;background:#F59E0B;"></div></div>
+          <span class="bar-score" id="bs-energia">—</span>
+        </div>
+      </div>
+
+      <!-- Activity list -->
+      <p class="section-label">Actividades</p>
+      <div class="act-list" id="act-list"><div class="empty-state">Cargando...</div></div>
+    </div>
+  </div>
+
+  <!-- ░░ SEARCH ░░ -->
+  <div class="screen" id="s-search">
+    <div class="topbar">
+      <span class="topbar-title">Buscar</span>
+    </div>
+    <div class="scroll-body" style="padding:0 16px calc(80px + var(--safe-bot));">
+      <div class="search-input-wrap">
+        <input class="search-input" id="search-q" type="search" placeholder="Buscar actividad, sensación..." oninput="doSearch()">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="9" r="6"/><line x1="14" y1="14" x2="19" y2="19"/></svg>
+      </div>
+      <div class="filter-row" id="filter-row">
+        <button class="ftag active" data-range="all" onclick="setSearchRange(this)">Todo</button>
+        <button class="ftag" data-range="week" onclick="setSearchRange(this)">Semana</button>
+        <button class="ftag" data-range="month" onclick="setSearchRange(this)">Mes</button>
+        <button class="ftag" data-range="year" onclick="setSearchRange(this)">Año</button>
+        <button class="ftag" data-cat="fuerza" onclick="setCatFilter(this)">💪 Fuerza</button>
+        <button class="ftag" data-cat="cardio" onclick="setCatFilter(this)">🏃 Cardio</button>
+        <button class="ftag" data-cat="meditacion" onclick="setCatFilter(this)">🧘 Meditación</button>
+        <button class="ftag" data-cat="movilidad" onclick="setCatFilter(this)">🤸 Movilidad</button>
+        <button class="ftag" data-cat="nutricion" onclick="setCatFilter(this)">🥗 Nutrición</button>
+        <button class="ftag" data-cat="sueno" onclick="setCatFilter(this)">😴 Sueño</button>
+      </div>
+      <div class="search-results" id="search-results">
+        <div class="empty-state">Escribí algo para buscar</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NAV -->
+  <nav class="nav">
+    <button class="nav-btn active" id="nav-home" onclick="goTo('home')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      Inicio
+    </button>
+    <button class="nav-btn" id="nav-dash" onclick="goTo('dash')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      Dashboard
+    </button>
+    <div class="nav-center">
+      <button class="nav-center-btn" onclick="focusMic()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+      </button>
+    </div>
+    <button class="nav-btn" id="nav-search" onclick="goTo('search')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="17" y1="17" x2="22" y2="22"/></svg>
+      Buscar
+    </button>
+    <button class="nav-btn" id="nav-setup" onclick="goTo('setup')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Config
+    </button>
+  </nav>
+</div>
+
+<!-- Overlays -->
+<div class="overlay" id="overlay"><div class="spinner"></div><p class="overlay-text" id="overlay-txt">Procesando...</p></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ──────────────────────────────────────────────
+//  CONSTANTS & STATE
+// ──────────────────────────────────────────────
+const CLAUDE_SYSTEM = `Sos un asistente de health journal en español argentino informal.
+El usuario te describe lo que hizo por su salud. Extraé la info y respondé SOLO con JSON válido, sin markdown ni texto extra.
+
+{
+  "activities": [
+    { "name": "nombre corto", "category": "fuerza|cardio|movilidad|meditacion|nutricion|sueno|gratitud|otro", "duration": 45, "feeling": "sensación breve" }
+  ],
+  "physicalFatigue": 4,
+  "mentalFatigue": 2,
+  "energy": 8,
+  "comment": "resumen en una oración",
+  "insight": "dato científico útil basado en lo que hizo, de Huberman Lab, Peter Attia o Fitness Revolucionario. Mencioná el mecanismo fisiológico brevemente.",
+  "insightSource": "Huberman Lab | peterattiamd.com | fitnessrevolucionario.com"
+}
+
+Si no se menciona un valor numérico, usá null. El insight debe ser específico y accionable.`;
+
+let apiUrl         = localStorage.getItem('hj_api') || '';
+let pendingPhotos  = [];  // { dataUrl, file }
+let todayEntries   = [];
+let recognition    = null;
+let isRec          = false;
+let activePeriod   = 'week';
+let searchRange    = 'all';
+let searchCat      = '';
+let chartActs      = null;
+let chartEnergy    = null;
+
+// ──────────────────────────────────────────────
+//  INIT
+// ──────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  // PWA service worker
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+  updateDateLabel();
+  loadTodayFromStorage();
+  setupSpeech();
+
+  if (apiUrl) {
+    goTo('home');
+    restoreInsight();
+  }
+});
+
+function updateDateLabel() {
+  const d = new Date();
+  const dias = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+  const meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  document.getElementById('home-date').textContent =
+    `${dias[d.getDay()]}, ${d.getDate()} ${meses[d.getMonth()]}`;
+}
+
+// ──────────────────────────────────────────────
+//  NAVIGATION
+// ──────────────────────────────────────────────
+function goTo(name) {
+  document.querySelectorAll('.screen').forEach(s => {
+    s.classList.remove('active','slide-left');
+    s.classList.add('slide-left');
+  });
+  document.getElementById('s-' + name).classList.remove('slide-left');
+  document.getElementById('s-' + name).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  const nb = document.getElementById('nav-' + name);
+  if (nb) nb.classList.add('active');
+  if (name === 'dash') loadDash(activePeriod);
+  if (name === 'search') { setTimeout(()=>document.getElementById('search-q').focus(), 300); }
+}
+
+function focusMic() {
+  goTo('home');
+  setTimeout(() => document.getElementById('mic-btn').click(), 200);
+}
+
+// ──────────────────────────────────────────────
+//  SETUP
+// ──────────────────────────────────────────────
+function saveApiUrl() {
+  const v = document.getElementById('api-url').value.trim();
+  if (!v.startsWith('http')) { toast('Pegá una URL válida'); return; }
+  apiUrl = v;
+  localStorage.setItem('hj_api', apiUrl);
+  showOverlay('Configurando tu Sheet...');
+  fetch(apiUrl, { method:'POST', body: JSON.stringify({ action:'setup' }) })
+    .then(() => { hideOverlay(); toast('¡Listo! Sheet configurado ✓'); goTo('home'); })
+    .catch(() => { hideOverlay(); toast('Conectado (verificá permisos si falla)'); goTo('home'); });
+}
+function skipSetup() { goTo('home'); }
+
+// ──────────────────────────────────────────────
+//  SPEECH
+// ──────────────────────────────────────────────
+function setupSpeech() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { document.getElementById('mic-lbl').textContent = 'Voz no soportada — usá texto'; return; }
+  recognition = new SR();
+  recognition.lang = 'es-AR';
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.onresult = e => {
+    document.getElementById('txt-input').value = e.results[0][0].transcript;
+    stopRec();
+    processInput();
+  };
+  recognition.onerror = () => { stopRec(); toast('Error al grabar'); };
+  recognition.onend   = () => stopRec();
+}
+
+function toggleRec() {
+  if (!recognition) { toast('Usá el campo de texto'); return; }
+  isRec ? stopRec() : startRec();
+}
+function startRec() {
+  isRec = true;
+  recognition.start();
+  document.getElementById('mic-btn').classList.add('recording');
+  document.getElementById('mic-lbl').textContent = 'Escuchando... tocá para detener';
+  document.getElementById('mic-icon').setAttribute('stroke','#EF4444');
+}
+function stopRec() {
+  isRec = false;
+  try { recognition.stop(); } catch(e) {}
+  document.getElementById('mic-btn').classList.remove('recording');
+  document.getElementById('mic-lbl').textContent = 'Tocá para grabar';
+  document.getElementById('mic-icon').setAttribute('stroke','#22C55E');
+}
+
+// ──────────────────────────────────────────────
+//  PHOTOS
+// ──────────────────────────────────────────────
+function pickPhoto() { document.getElementById('file-input').click(); }
+
+function handlePhotos(e) {
+  const files = Array.from(e.target.files);
+  files.forEach(f => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      pendingPhotos.push({ dataUrl: ev.target.result, file: f });
+      renderPhotoRow();
+    };
+    reader.readAsDataURL(f);
+  });
+  e.target.value = '';
+}
+
+function renderPhotoRow() {
+  const row = document.getElementById('photo-row');
+  row.innerHTML = '';
+  pendingPhotos.forEach((p, i) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'photo-thumb-wrap';
+    wrap.innerHTML = `<img class="photo-thumb" src="${p.dataUrl}">
+      <button class="photo-remove" onclick="removePhoto(${i})">×</button>`;
+    row.appendChild(wrap);
+  });
+  const addBtn = document.createElement('button');
+  addBtn.className = 'photo-add-btn';
+  addBtn.onclick = pickPhoto;
+  addBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`;
+  row.appendChild(addBtn);
+}
+
+function removePhoto(i) {
+  pendingPhotos.splice(i, 1);
+  renderPhotoRow();
+}
+
+async function uploadPhotos(entryId) {
+  if (!apiUrl || !pendingPhotos.length) return;
+  for (const p of pendingPhotos) {
+    const base64 = p.dataUrl.split(',')[1];
+    const filename = p.file.name || 'foto.jpg';
+    await fetch(apiUrl, {
+      method: 'POST',
+      body: JSON.stringify({ action:'uploadPhoto', base64, filename, entryId })
+    });
+  }
+  pendingPhotos = [];
+  renderPhotoRow();
+}
+
+// ──────────────────────────────────────────────
+//  PROCESS INPUT
+// ──────────────────────────────────────────────
+async function processInput() {
+  const text = document.getElementById('txt-input').value.trim();
+  if (!text) { toast('Contame qué hiciste primero'); return; }
+
+  showOverlay('Procesando con IA...');
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type':'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1000,
+        system: CLAUDE_SYSTEM,
+        messages: [{ role:'user', content: text }]
+      })
+    });
+    const data = await res.json();
+    const raw  = (data.content?.[0]?.text || '{}').replace(/```json|```/g,'').trim();
+    const entry = JSON.parse(raw);
+
+    let entryId = null;
+    if (apiUrl) {
+      showOverlay('Guardando en tu Sheet...');
+      const saveRes = await fetch(apiUrl, { method:'POST', body: JSON.stringify({ action:'save', entry }) });
+      const saveJson = await saveRes.json();
+      entryId = saveJson.id;
+    }
+
+    if (pendingPhotos.length) {
+      showOverlay('Subiendo fotos...');
+      await uploadPhotos(entryId);
+    }
+
+    saveTodayLocal(entry);
+    renderTodayChips();
+    showInsight(entry.insight, entry.insightSource);
+    document.getElementById('txt-input').value = '';
+    hideOverlay();
+    toast('Registrado ✓');
+  } catch(err) {
+    hideOverlay();
+    toast('Error al procesar');
+    console.error(err);
+  }
+}
+
+// ──────────────────────────────────────────────
+//  LOCAL STORAGE
+// ──────────────────────────────────────────────
+function saveTodayLocal(entry) {
+  const key = 'hj_' + new Date().toDateString();
+  const prev = JSON.parse(localStorage.getItem(key) || '[]');
+  prev.push(entry);
+  localStorage.setItem(key, JSON.stringify(prev));
+  todayEntries = prev;
+  if (entry.insight) {
+    localStorage.setItem('hj_insight', JSON.stringify({ t: entry.insight, s: entry.insightSource }));
+  }
+}
+
+function loadTodayFromStorage() {
+  const key = 'hj_' + new Date().toDateString();
+  todayEntries = JSON.parse(localStorage.getItem(key) || '[]');
+  renderTodayChips();
+}
+
+function renderTodayChips() {
+  const wrap = document.getElementById('today-chips');
+  const acts = todayEntries.flatMap(e => e.activities || []);
+  if (!acts.length) { wrap.innerHTML = '<span class="chip-empty">Todavía no hay registros</span>'; return; }
+  const colors = {
+    fuerza:     'background:#1A3A1A;color:#86EFAC;border-color:#166534',
+    cardio:     'background:#1A3330;color:#6EE7B7;border-color:#065F46',
+    meditacion: 'background:#1A2540;color:#93C5FD;border-color:#1E3A5F',
+    movilidad:  'background:#3A1A2A;color:#F9A8D4;border-color:#831843',
+    nutricion:  'background:#3A2A10;color:#FCD34D;border-color:#78350F',
+    sueno:      'background:#2A1A3A;color:#C4B5FD;border-color:#4C1D95',
+    gratitud:   'background:#3A2A10;color:#FCD34D;border-color:#78350F',
+    otro:       'background:#2A2A2A;color:#A0A0A0;border-color:#404040'
+  };
+  wrap.innerHTML = acts.map(a => {
+    const s = colors[a.category] || colors.otro;
+    return `<span class="chip" style="${s}">${a.name}${a.duration ? ' · ' + a.duration + ' min' : ''}</span>`;
+  }).join('');
+}
+
+function restoreInsight() {
+  const saved = localStorage.getItem('hj_insight');
+  if (!saved) return;
+  const { t, s } = JSON.parse(saved);
+  showInsight(t, s);
+}
+
+function showInsight(text, source) {
+  if (!text) return;
+  document.getElementById('insight-txt').textContent = text;
+  document.getElementById('insight-src').textContent = '— ' + (source || '');
+  document.getElementById('insight-card').classList.add('on');
+}
+
+// ──────────────────────────────────────────────
+//  DASHBOARD
+// ──────────────────────────────────────────────
+function selectPeriod(btn, range) {
+  activePeriod = range;
+  document.querySelectorAll('.ptab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  loadDash(range);
+}
+
+async function loadDash(range) {
+  if (!apiUrl) { renderEmptyDash('Configurá la conexión primero'); return; }
+  showOverlay('Cargando datos...');
+  try {
+    const res  = await fetch(`${apiUrl}?action=read&range=${range}`);
+    const json = await res.json();
+    hideOverlay();
+    if (json.ok) renderDash(json.data || []);
+    else renderEmptyDash('No se pudo cargar');
+  } catch {
+    hideOverlay();
+    renderEmptyDash('Sin conexión');
+  }
+}
+
+function renderDash(rows) {
+  if (!rows.length) { renderEmptyDash('Sin registros en este período'); return; }
+
+  // Stats
+  const totalMin  = rows.reduce((s,r) => s + (Number(r.duracion)||0), 0);
+  const dias      = new Set(rows.map(r => r.fecha)).size;
+  const energies  = rows.map(r => Number(r.energia)).filter(Boolean);
+  const avgE      = energies.length ? (energies.reduce((a,b)=>a+b,0)/energies.length).toFixed(1) : null;
+
+  document.getElementById('st-min').textContent    = totalMin || '—';
+  document.getElementById('st-count').textContent  = rows.length;
+  document.getElementById('st-energy').textContent = avgE || '—';
+  document.getElementById('st-days').textContent   = dias;
+
+  // Chart 1 — time by category
+  const catTotals = {};
+  rows.forEach(r => {
+    const cat = r.categoria || 'otro';
+    catTotals[cat] = (catTotals[cat]||0) + (Number(r.duracion)||0);
+  });
+  const catLabels = Object.keys(catTotals).filter(k => catTotals[k] > 0);
+  const catValues = catLabels.map(k => catTotals[k]);
+  const catColors = { fuerza:'#22C55E',cardio:'#10B981',meditacion:'#3B82F6',movilidad:'#EC4899',nutricion:'#F59E0B',sueno:'#8B5CF6',gratitud:'#F97316',otro:'#6B7280' };
+  const bgColors  = catLabels.map(k => catColors[k]||'#6B7280');
+
+  if (chartActs) { chartActs.destroy(); chartActs = null; }
+  const ctx1 = document.getElementById('chart-acts').getContext('2d');
+  chartActs = new Chart(ctx1, {
+    type: 'bar',
+    data: { labels: catLabels, datasets: [{ data: catValues, backgroundColor: bgColors, borderRadius: 6, borderSkipped: false }] },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{display:false} }, scales:{
+      x:{ ticks:{ color:'#5A5955', font:{size:10} }, grid:{color:'rgba(255,255,255,0.04)'} },
+      y:{ ticks:{ color:'#5A5955', font:{size:10} }, grid:{color:'rgba(255,255,255,0.04)'} }
+    }}
+  });
+
+  // Chart 2 — energy/fatigue over time (last 10 unique days)
+  const byDay = {};
+  rows.forEach(r => {
+    if (!byDay[r.fecha]) byDay[r.fecha] = { e:[], f:[], m:[] };
+    if (r.energia)        byDay[r.fecha].e.push(Number(r.energia));
+    if (r.cansancioFisico) byDay[r.fecha].f.push(Number(r.cansancioFisico));
+    if (r.cansancioMental) byDay[r.fecha].m.push(Number(r.cansancioMental));
+  });
+  const dayKeys = Object.keys(byDay).slice(-10);
+  const avgArr  = (arr) => arr.length ? (arr.reduce((a,b)=>a+b,0)/arr.length).toFixed(1) : null;
+
+  if (chartEnergy) { chartEnergy.destroy(); chartEnergy = null; }
+  const ctx2 = document.getElementById('chart-energy').getContext('2d');
+  chartEnergy = new Chart(ctx2, {
+    type: 'line',
+    data: {
+      labels: dayKeys.map(d => d.split('/').slice(0,2).join('/')),
+      datasets: [
+        { label:'Energía', data: dayKeys.map(k => avgArr(byDay[k].e)), borderColor:'#F59E0B', backgroundColor:'rgba(245,158,11,0.1)', tension:.4, pointRadius:3, fill:true },
+        { label:'C. Físico', data: dayKeys.map(k => avgArr(byDay[k].f)), borderColor:'#22C55E', backgroundColor:'rgba(34,197,94,0.08)', tension:.4, pointRadius:3, fill:false },
+        { label:'C. Mental', data: dayKeys.map(k => avgArr(byDay[k].m)), borderColor:'#3B82F6', backgroundColor:'rgba(59,130,246,0.08)', tension:.4, pointRadius:3, fill:false },
+      ]
+    },
+    options: { responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{ color:'#9B9890', font:{size:10}, boxWidth:10 } } },
+      scales:{
+        x:{ ticks:{ color:'#5A5955', font:{size:9} }, grid:{color:'rgba(255,255,255,0.04)'} },
+        y:{ min:0, max:10, ticks:{ color:'#5A5955', font:{size:9} }, grid:{color:'rgba(255,255,255,0.04)'} }
+      }
+    }
+  });
+
+  // Bars
+  const pf = rows.map(r => Number(r.cansancioFisico)).filter(Boolean);
+  const pm = rows.map(r => Number(r.cansancioMental)).filter(Boolean);
+  const pe = rows.map(r => Number(r.energia)).filter(Boolean);
+  setBar('fisico', pf); setBar('mental', pm); setBar('energia', pe);
+
+  // Activity list
+  const list = document.getElementById('act-list');
+  list.innerHTML = rows.slice(0,40).map(r => {
+    const c = catColors[r.categoria]||'#6B7280';
+    const photos = r.fotos ? r.fotos.split('\n').filter(Boolean) : [];
+    return `<div class="act-item">
+      <div class="act-dot" style="background:${c}"></div>
+      <div class="act-info">
+        <p class="act-name">${r.actividad||'—'}</p>
+        <p class="act-meta">${r.fecha||''} ${r.hora?'· '+r.hora:''} ${r.duracion?'· '+r.duracion+' min':''}</p>
+        ${r.comentario?`<p class="act-meta" style="margin-top:4px;font-style:italic;">"${r.comentario}"</p>`:''}
+      </div>
+      <div class="act-right">
+        ${r.sensacion?`<span class="act-feel">${r.sensacion}</span>`:''}
+        ${photos.length?`<div class="act-photos">${photos.slice(0,2).map(u=>`<img class="act-photo-thumb" src="${u}">`).join('')}</div>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function setBar(id, arr) {
+  const avg = arr.length ? (arr.reduce((a,b)=>a+b,0)/arr.length) : 0;
+  document.getElementById('bf-'+id).style.width = (avg*10) + '%';
+  document.getElementById('bs-'+id).textContent = avg ? avg.toFixed(1) : '—';
+}
+
+function renderEmptyDash(msg) {
+  document.getElementById('act-list').innerHTML = `<div class="empty-state">${msg}</div>`;
+  ['st-min','st-count','st-energy','st-days'].forEach(id => document.getElementById(id).textContent = '—');
+  ['fisico','mental','energia'].forEach(id => { document.getElementById('bf-'+id).style.width='0'; document.getElementById('bs-'+id).textContent='—'; });
+}
+
+// ──────────────────────────────────────────────
+//  SEARCH
+// ──────────────────────────────────────────────
+function setSearchRange(btn) {
+  document.querySelectorAll('[data-range]').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  searchRange = btn.dataset.range;
+  doSearch();
+}
+
+function setCatFilter(btn) {
+  const cat = btn.dataset.cat;
+  if (searchCat === cat) { btn.classList.remove('active'); searchCat = ''; }
+  else {
+    document.querySelectorAll('[data-cat]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    searchCat = cat;
+  }
+  doSearch();
+}
+
+let searchTimer;
+function doSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(_doSearch, 350);
+}
+
+async function _doSearch() {
+  const q = document.getElementById('search-q').value.trim();
+  const combined = [q, searchCat].filter(Boolean).join(' ');
+  const res = document.getElementById('search-results');
+
+  if (!combined && searchRange === 'all') {
+    res.innerHTML = '<div class="empty-state">Escribí algo para buscar</div>';
+    return;
+  }
+
+  if (!apiUrl) {
+    res.innerHTML = '<div class="empty-state">Configurá la conexión primero</div>';
+    return;
+  }
+
+  res.innerHTML = '<div class="empty-state">Buscando...</div>';
+  try {
+    const url  = `${apiUrl}?action=search&q=${encodeURIComponent(combined)}&range=${searchRange}`;
+    const data = await fetch(url).then(r => r.json());
+    renderSearchResults(data.data || []);
+  } catch { res.innerHTML = '<div class="empty-state">Error al buscar</div>'; }
+}
+
+function renderSearchResults(rows) {
+  const res = document.getElementById('search-results');
+  if (!rows.length) { res.innerHTML = '<div class="empty-state">Sin resultados</div>'; return; }
+  const catColors = { fuerza:'#22C55E',cardio:'#10B981',meditacion:'#3B82F6',movilidad:'#EC4899',nutricion:'#F59E0B',sueno:'#8B5CF6',gratitud:'#F97316',otro:'#6B7280' };
+  res.innerHTML = rows.slice(0,50).map(r => {
+    const c = catColors[r.categoria]||'#6B7280';
+    const photos = r.fotos ? r.fotos.split('\n').filter(Boolean) : [];
+    return `<div class="act-item">
+      <div class="act-dot" style="background:${c}"></div>
+      <div class="act-info">
+        <p class="act-name">${r.actividad||'—'}</p>
+        <p class="act-meta">${r.fecha||''} ${r.duracion?'· '+r.duracion+' min':''}</p>
+        ${r.sensacion?`<p class="act-meta">${r.sensacion}</p>`:''}
+        ${r.comentario?`<p class="act-meta" style="font-style:italic;margin-top:2px;">"${r.comentario}"</p>`:''}
+      </div>
+      <div class="act-right">
+        ${photos.length?`<div class="act-photos">${photos.slice(0,2).map(u=>`<img class="act-photo-thumb" src="${u}">`).join('')}</div>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ──────────────────────────────────────────────
+//  UI HELPERS
+// ──────────────────────────────────────────────
+function showOverlay(txt) {
+  document.getElementById('overlay-txt').textContent = txt;
+  document.getElementById('overlay').classList.add('on');
+}
+function hideOverlay() { document.getElementById('overlay').classList.remove('on'); }
+
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+</script>
+</body>
+</html>
